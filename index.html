@@ -1,0 +1,47 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Virginie Roux Cassé</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px;color:#241f19;font:19px/1.4 Garamond,'Hoefler Text',Georgia,serif;background:radial-gradient(ellipse 52% 85% at 45% 21%,#f3e5ceea,transparent),linear-gradient(103deg,#c3b39f,#dfcfb9 52%,#c4b5a2)}
+form{width:min(100%,380px);text-align:center}
+h1{font-weight:400;font-size:clamp(32px,7vw,44px);line-height:1.1;margin:0 0 .4em}
+p{margin:0 0 1.4em}
+input[type=password]{width:100%;font:inherit;color:inherit;padding:12px 14px;border:1px solid #6a594e;background:#f8f5ee;border-radius:0}
+label.garder{display:flex;gap:10px;justify-content:center;align-items:center;margin:16px 0;font-size:17px;min-height:32px}
+button{font:inherit;color:#f8f5ee;background:#1a1918;border:0;padding:12px 34px;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:2px solid #241f19;outline-offset:3px}
+#etat{min-height:1.4em;margin:16px 0 0}
+</style></head><body>
+<form><h1>Virginie Roux Cassé</h1><p>Entrez la phrase de passe qui vous a été transmise.</p>
+<input type="password" id="phrase" aria-label="Phrase de passe" placeholder="Phrase de passe" autocomplete="current-password" autocapitalize="none" required>
+<label class="garder"><input type="checkbox" id="garder"> Se souvenir de moi sur cet appareil</label>
+<button>Entrer</button><p id="etat" role="status"></p></form>
+<script>(()=>{
+const SEL='RfkOdwTaVjyF03jtEyw6fg==',TOURS=600000,MEMOIRE='vrc:acces';
+const q=s=>document.querySelector(s),etat=q('#etat'),bouton=q('button');
+const deB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),enB64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+// Capitals, extra spaces, quotes and final punctuation must not lock a visitor out.
+const normaliser=s=>s.normalize('NFC').toLowerCase().replace(/[«»"“”.!]/g,' ').trim().replace(/\s+/g,' ');
+async function deriver(phrase){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(normaliser(phrase)),'PBKDF2',false,['deriveBits']);
+ return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:deB64(SEL),iterations:TOURS},base,256)
+}
+let page;
+async function ouvrir(brut,garder){
+ page??=fetch('page.bin',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('reseau');return r.arrayBuffer()}).catch(e=>{page=undefined;throw new Error('reseau')});
+ const donnees=await page;
+ const cle=await crypto.subtle.importKey('raw',brut,'AES-GCM',false,['decrypt']);
+ const clair=await crypto.subtle.decrypt({name:'AES-GCM',iv:donnees.slice(0,12)},cle,donnees.slice(12));
+ if(garder)try{localStorage.setItem(MEMOIRE,enB64(brut))}catch{}
+ window.cleImages=cle;
+ const html=new TextDecoder().decode(clair);
+ document.open();document.write(html);document.close()
+}
+q('form').onsubmit=async e=>{
+ e.preventDefault();bouton.disabled=true;etat.textContent='Ouverture…';
+ try{await ouvrir(await deriver(q('#phrase').value),q('#garder').checked)}
+ catch(x){etat.textContent=x.message==='reseau'?'La connexion a échoué. Réessayez.':'Phrase de passe incorrecte.';bouton.disabled=false}
+};
+let garde;try{garde=localStorage.getItem(MEMOIRE)}catch{}
+if(garde)ouvrir(deB64(garde),false).catch(x=>{if(x.message!=='reseau')localStorage.removeItem(MEMOIRE)});
+})()</script></body></html>
